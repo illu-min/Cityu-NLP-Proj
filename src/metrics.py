@@ -65,49 +65,22 @@ class EvaluationMetrics:
 logger = logging.getLogger(__name__)
 
 class AnswerExtractor:
-    """
-    Final and Robust Answer Extractor for Mathematical Reasoning.
-
-    This class handles the extraction and comparison of numerical answers,
-    providing multiple fallback strategies for small models (1.5B) that
-    may not follow formatting instructions strictly.
-    """
-
     @staticmethod
     def extract_number(text: str) -> str:
-        """
-        Public entry point required by MathEvaluator.
-        Directly redirects to the main extraction logic.
-        """
         return AnswerExtractor.extract_answer(text)
 
     @staticmethod
     def extract_answer(text: str) -> str:
-        """
-        Extracts the numerical answer from the model's raw response.
-
-        Strategy Hierarchy:
-        1. LaTeX \boxed{} (Highest priority)
-        2. Known conclusion markers (e.g., "The answer is", "####")
-        3. Trailing numerical value (Fallback for inconsistent models)
-        """
         if not text or not isinstance(text, str):
             return ""
 
-        # --- Pre-processing ---
-        # 1. Remove thousand separators (e.g., "1,200" -> "1200")
         processed_text = re.sub(r'(?<=\d),(?=\d)', '', text)
-        # 2. Remove common formatting/currency symbols
         processed_text = processed_text.replace('$', '').replace('¥', '').replace('USD', '')
 
-        # --- Strategy 1: LaTeX \boxed{...} ---
-        # Matches the last boxed item in the thought chain
         boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
         if boxed_matches:
             return AnswerExtractor.clean_result(boxed_matches[-1])
 
-        # --- Strategy 2: Conclusion Markers ---
-        # Matches common phrases used by various models (Qwen, DeepSeek, etc.)
         markers = [
             r'[Tt]he answer is[:\s]*([-+]?\d*\.?\d+)',
             r'[Ff]inal [Aa]nswer[:\s]*([-+]?\d*\.?\d+)',
@@ -120,9 +93,6 @@ class AnswerExtractor:
             if marker_match:
                 return AnswerExtractor.clean_result(marker_match[-1])
 
-        # --- Strategy 3: Last Number Fallback ---
-        # Extract the very last numerical value found in the string.
-        # This is highly effective for 1.5B models that fail to use markers.
         all_numbers = re.findall(r'[-+]?\d*\.?\d+', processed_text)
         if all_numbers:
             return AnswerExtractor.clean_result(all_numbers[-1])
@@ -131,42 +101,29 @@ class AnswerExtractor:
 
     @staticmethod
     def clean_result(result: str) -> str:
-        """
-        Cleans the extracted string to ensure a pure numerical string is returned.
-        """
         if not result:
             return ""
 
         result = result.strip()
-        # Remove units and non-numeric characters (keep decimal points and signs)
         result = re.sub(r'[\s%％kmg元个只次]', '', result)
 
-        # Handle cases like "x=11"
         if '=' in result:
             result = result.split('=')[-1]
 
-        # Ensure only the numeric part is returned
         final_num_match = re.search(r'[-+]?\d*\.?\d+', result)
         return final_num_match.group(0) if final_num_match else result.strip()
 
     @staticmethod
     def compare_answers(model_output: str, gold_answer: str) -> bool:
-        """
-        The critical decision method called by MathEvaluator.
-        Compares the model's output against the ground truth.
-        """
         extracted = AnswerExtractor.extract_answer(model_output)
-        # Also clean the gold answer to ensure consistency
         target = AnswerExtractor.extract_answer(gold_answer)
 
         if not extracted or not target:
             return False
 
         try:
-            # Numerical comparison to handle "11" vs "11.0"
             return abs(float(extracted) - float(target)) < 1e-6
         except (ValueError, TypeError):
-            # Fallback to string-based exact match
             return extracted.strip().lower() == target.strip().lower()
 
 class CEICalculator:
