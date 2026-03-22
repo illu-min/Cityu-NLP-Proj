@@ -10,6 +10,7 @@ Implements:
 
 import re
 import math
+import logging
 from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass, field
 from collections import defaultdict
@@ -61,118 +62,112 @@ class EvaluationMetrics:
         }
 
 
-class AnswerExtractor:
-    """Extract numerical answers from model responses."""
-    
-    @staticmethod
-    def extract_number(text: str) -> Optional[float]:
-        """
-        Extract a numerical answer from text.
-        
-        Args:
-            text: Response text
-            
-        Returns:
-            Extracted number or None
-        """
-        if not text:
-            return None
-        
-        # Clean the text
-        text = text.strip()
-        
-        # Pattern 1: Look for boxed answer (LaTeX)
-        boxed_patterns = [
-            r'\\boxed\{([^}]+)\}',
-            r'\\text\{\\boxed\{([^}]+)\}\}',
-        ]
-        for pattern in boxed_patterns:
-            match = re.search(pattern, text)
-            if match:
-                return AnswerExtractor._parse_number(match.group(1))
-        
-        # Pattern 2: "The answer is X" or "Answer: X"
-        answer_patterns = [
-            r'[Tt]he answer is[:\s]+([\d\s,/.\-]+)',
-            r'[Aa]nswer[:\s]+([\d\s,/.\-]+)',
-            r'[Ff]inal answer[:\s]+([\d\s,/.\-]+)',
-            r'[Rr]esult[:\s]+([\d\s,/.\-]+)',
-        ]
-        for pattern in answer_patterns:
-            match = re.search(pattern, text)
-            if match:
-                return AnswerExtractor._parse_number(match.group(1))
-        
-        # Pattern 3: Look for numbers after equals sign
-        equals_pattern = r'=\s*([\d\s,/.\-]+)(?:\s*$|\s*\.)'
-        match = re.search(equals_pattern, text)
-        if match:
-            return AnswerExtractor._parse_number(match.group(1))
-        
-        # Pattern 4: Find all numbers and take the last one
-        numbers = re.findall(r'-?[\d,]+\.?\d*', text)
-        if numbers:
-            return AnswerExtractor._parse_number(numbers[-1])
-        
-        return None
-    
-    @staticmethod
-    def _parse_number(text: str) -> Optional[float]:
-        """Parse a number from text."""
-        # Clean the text
-        text = text.strip().replace(',', '').replace(' ', '')
-        
-        # Handle fractions
-        if '/' in text:
-            try:
-                parts = text.split('/')
-                if len(parts) == 2:
-                    return float(parts[0]) / float(parts[1])
-            except (ValueError, ZeroDivisionError):
-                pass
-        
-        # Handle regular numbers
-        try:
-            return float(text)
-        except ValueError:
-            pass
-        
-        return None
-    
-    @staticmethod
-    def compare_answers(predicted: str, ground_truth: str, 
-                        tolerance: float = 1e-3) -> bool:
-        """
-        Compare two answers with tolerance.
-        
-        Args:
-            predicted: Predicted answer
-            ground_truth: Ground truth answer
-            tolerance: Numerical tolerance for comparison
-            
-        Returns:
-            True if answers match
-        """
-        # Direct string comparison (after normalization)
-        pred_norm = predicted.strip().lower().replace(' ', '')
-        gt_norm = ground_truth.strip().lower().replace(' ', '')
-        
-        if pred_norm == gt_norm:
-            return True
-        
-        # Numerical comparison
-        pred_num = AnswerExtractor._parse_number(predicted)
-        gt_num = AnswerExtractor._parse_number(ground_truth)
-        
-        if pred_num is not None and gt_num is not None:
-            # Use relative tolerance for larger numbers
-            if abs(gt_num) > 1:
-                return abs(pred_num - gt_num) <= tolerance * abs(gt_num)
-            else:
-                return abs(pred_num - gt_num) <= tolerance
-        
-        return False
+logger = logging.getLogger(__name__)
 
+class AnswerExtractor:
+    """
+    Final and Robust Answer Extractor for Mathematical Reasoning.
+
+    This class handles the extraction and comparison of numerical answers,
+    providing multiple fallback strategies for small models (1.5B) that
+    may not follow formatting instructions strictly.
+    """
+
+    @staticmethod
+    def extract_number(text: str) -> str:
+        """
+        Public entry point required by MathEvaluator.
+        Directly redirects to the main extraction logic.
+        """
+        return AnswerExtractor.extract_answer(text)
+
+    @staticmethod
+    def extract_answer(text: str) -> str:
+        """
+        Extracts the numerical answer from the model's raw response.
+
+        Strategy Hierarchy:
+        1. LaTeX \boxed{} (Highest priority)
+        2. Known conclusion markers (e.g., "The answer is", "####")
+        3. Trailing numerical value (Fallback for inconsistent models)
+        """
+        if not text or not isinstance(text, str):
+            return ""
+
+        # --- Pre-processing ---
+        # 1. Remove thousand separators (e.g., "1,200" -> "1200")
+        processed_text = re.sub(r'(?<=\d),(?=\d)', '', text)
+        # 2. Remove common formatting/currency symbols
+        processed_text = processed_text.replace('$', '').replace('¥', '').replace('USD', '')
+
+        # --- Strategy 1: LaTeX \boxed{...} ---
+        # Matches the last boxed item in the thought chain
+        boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
+        if boxed_matches:
+            return AnswerExtractor.clean_result(boxed_matches[-1])
+
+        # --- Strategy 2: Conclusion Markers ---
+        # Matches common phrases used by various models (Qwen, DeepSeek, etc.)
+        markers = [
+            r'[Tt]he answer is[:\s]*([-+]?\d*\.?\d+)',
+            r'[Ff]inal [Aa]nswer[:\s]*([-+]?\d*\.?\d+)',
+            r'####\s*([-+]?\d*\.?\d+)',
+            r'ans[:\s]*([-+]?\d*\.?\d+)',
+            r'[答结]案是[:\s]*([-+]?\d*\.?\d+)'
+        ]
+        for pattern in markers:
+            marker_match = re.findall(pattern, processed_text)
+            if marker_match:
+                return AnswerExtractor.clean_result(marker_match[-1])
+
+        # --- Strategy 3: Last Number Fallback ---
+        # Extract the very last numerical value found in the string.
+        # This is highly effective for 1.5B models that fail to use markers.
+        all_numbers = re.findall(r'[-+]?\d*\.?\d+', processed_text)
+        if all_numbers:
+            return AnswerExtractor.clean_result(all_numbers[-1])
+
+        return ""
+
+    @staticmethod
+    def clean_result(result: str) -> str:
+        """
+        Cleans the extracted string to ensure a pure numerical string is returned.
+        """
+        if not result:
+            return ""
+
+        result = result.strip()
+        # Remove units and non-numeric characters (keep decimal points and signs)
+        result = re.sub(r'[\s%％kmg元个只次]', '', result)
+
+        # Handle cases like "x=11"
+        if '=' in result:
+            result = result.split('=')[-1]
+
+        # Ensure only the numeric part is returned
+        final_num_match = re.search(r'[-+]?\d*\.?\d+', result)
+        return final_num_match.group(0) if final_num_match else result.strip()
+
+    @staticmethod
+    def compare_answers(model_output: str, gold_answer: str) -> bool:
+        """
+        The critical decision method called by MathEvaluator.
+        Compares the model's output against the ground truth.
+        """
+        extracted = AnswerExtractor.extract_answer(model_output)
+        # Also clean the gold answer to ensure consistency
+        target = AnswerExtractor.extract_answer(gold_answer)
+
+        if not extracted or not target:
+            return False
+
+        try:
+            # Numerical comparison to handle "11" vs "11.0"
+            return abs(float(extracted) - float(target)) < 1e-6
+        except (ValueError, TypeError):
+            # Fallback to string-based exact match
+            return extracted.strip().lower() == target.strip().lower()
 
 class CEICalculator:
     """
