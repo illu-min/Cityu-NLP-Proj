@@ -99,6 +99,7 @@ class OllamaModel:
                  temperature: float = None,
                  max_tokens: int = None,
                  top_p: float = None,
+                 stop: List[str] = None,
                  stream: bool = False) -> ModelResponse:
         """
         Generate response from model.
@@ -116,6 +117,8 @@ class OllamaModel:
         temp = temperature if temperature is not None else self.temperature
         max_tok = max_tokens if max_tokens is not None else self.max_tokens
         p = top_p if top_p is not None else self.top_p
+
+        stop_words = stop if stop is not None else EVAL_CONFIG.get('stop', [])
         
         start_time = time.time()
         
@@ -127,6 +130,7 @@ class OllamaModel:
                 max_tokens=max_tok,
                 top_p=p,
                 stream=stream,
+                stop=stop_words,
             )
             
             elapsed_time = time.time() - start_time
