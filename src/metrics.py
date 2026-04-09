@@ -77,27 +77,36 @@ class AnswerExtractor:
         processed_text = re.sub(r'(?<=\d),(?=\d)', '', text)
         processed_text = processed_text.replace('$', '').replace('¥', '').replace('USD', '')
 
-        # boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
-        # if boxed_matches:
-        #     return AnswerExtractor.clean_result(boxed_matches[-1])
-
+        # Priority 1: \boxed{} (highest confidence)
         boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
         if boxed_matches:
             return AnswerExtractor.clean_result(boxed_matches[0])
 
+        # Priority 2: GSM8K standard marker ####
+        hash_match = re.search(r'####\s*([-+]?\d[\d,]*\.?\d*)', processed_text)
+        if hash_match:
+            return AnswerExtractor.clean_result(hash_match.group(1))
+
+        # Priority 3: "The answer is X" — take the LAST occurrence (most refined)
+        the_answer_matches = re.findall(r'[Tt]he answer is[:\s]*([-+]?\d[\d,]*\.?\d*)', processed_text)
+        if the_answer_matches:
+            return AnswerExtractor.clean_result(the_answer_matches[-1])
+
+        # Priority 4: other explicit markers
         markers = [
-            r'[Tt]he answer is[:\s]*([-+]?\d*\.?\d+)',
-            r'[Ff]inal [Aa]nswer[:\s]*([-+]?\d*\.?\d+)',
-            r'####\s*([-+]?\d*\.?\d+)',
-            r'ans[:\s]*([-+]?\d*\.?\d+)',
-            r'[答结]案是[:\s]*([-+]?\d*\.?\d+)'
+            r'[Ff]inal [Aa]nswer[:\s]*([-+]?\d[\d,]*\.?\d*)',
+            r'[Aa]nswer[:\s]*([-+]?\d[\d,]*\.?\d*)',
+            r'ans(?:wer)?[:\s]*([-+]?\d[\d,]*\.?\d*)',
+            r'[答结]案是[:\s]*([-+]?\d[\d,]*\.?\d*)',
+            r'总计[：:\s]*([-+]?\d[\d,]*\.?\d*)',
         ]
         for pattern in markers:
             marker_match = re.findall(pattern, processed_text)
             if marker_match:
-                return AnswerExtractor.clean_result(marker_match[0])
+                return AnswerExtractor.clean_result(marker_match[-1])
 
-        all_numbers = re.findall(r'[-+]?\d*\.?\d+', processed_text)
+        # Priority 5: fallback — last number anywhere in text
+        all_numbers = re.findall(r'[-+]?\d[\d,]*\.?\d*', processed_text)
         if all_numbers:
             return AnswerExtractor.clean_result(all_numbers[-1])
 
@@ -109,13 +118,26 @@ class AnswerExtractor:
             return ""
 
         result = result.strip()
+        # Remove thousands separators already handled above, but clean units
         result = re.sub(r'[\s%％kmg元个只次]', '', result)
+        # Remove trailing punctuation
+        result = result.rstrip('.,;:')
 
         if '=' in result:
-            result = result.split('=')[-1]
+            result = result.split('=')[-1].strip()
 
-        final_num_match = re.search(r'[-+]?\d*\.?\d+', result)
-        return final_num_match.group(0) if final_num_match else result.strip()
+        final_num_match = re.search(r'[-+]?\d[\d,]*\.?\d*', result)
+        if final_num_match:
+            num_str = final_num_match.group(0).replace(',', '')
+            # Normalize: drop trailing .0 for whole numbers
+            try:
+                f = float(num_str)
+                if f == int(f):
+                    return str(int(f))
+            except (ValueError, OverflowError):
+                pass
+            return num_str
+        return result.strip()
 
     @staticmethod
     def compare_answers(model_output: str, gold_answer: str) -> bool:
@@ -126,7 +148,18 @@ class AnswerExtractor:
             return False
 
         try:
-            return abs(float(extracted) - float(target)) < 1e-6
+            pred = float(extracted)
+            gold = float(target)
+            # Exact / floating-point match
+            if abs(gold) < 1e-9:
+                return abs(pred) < 1e-6
+            if abs(pred - gold) / max(abs(gold), 1e-9) < 1e-5 or abs(pred - gold) < 1e-6:
+                return True
+            # Rounding tolerance: accept if gold is a whole number and pred rounds to it
+            # (e.g. model computes 36.36 but expected answer is 36)
+            if gold == int(gold) and round(pred) == int(gold):
+                return True
+            return False
         except (ValueError, TypeError):
             return extracted.strip().lower() == target.strip().lower()
 

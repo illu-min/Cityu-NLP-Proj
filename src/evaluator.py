@@ -79,17 +79,20 @@ class MathEvaluator:
             Dictionary with evaluation results
         """
         model = self.model_manager.get_model(model_key)
-        
+
         # Get or create prompt template
         if prompt_template is None:
             prompt_template = PromptFactory.get_prompt(prompt_method)
-        
+
         # Format messages based on prompt method
         messages = self._format_messages(prompt_template, problem, prompt_method, **kwargs)
-        
-        # Generate response
+
+        # Generate response (retry once if output looks like a loop)
         response = model.generate_with_retry(messages)
-        
+        if self._is_looping_response(response.content):
+            logger.warning(f"Loop detected for {problem.id}, retrying...")
+            response = model.generate_with_retry(messages)
+
         # Extract and compare answer
         predicted_answer = self.answer_extractor.extract_number(response.content)
         ground_truth = self.answer_extractor.extract_number(problem.answer)
@@ -113,7 +116,18 @@ class MathEvaluator:
             'time_taken': response.time_taken,
         }
     
-    def _format_messages(self, prompt_template: PromptTemplate, 
+    @staticmethod
+    def _is_looping_response(text: str) -> bool:
+        """Detect repetitive/looping model output anywhere in the response."""
+        import re
+        if not text or len(text) < 40:
+            return False
+        # Find any 2-6 char unit repeating 10+ times consecutively (anywhere in text)
+        if re.search(r'(.{2,6})\1{9,}', text):
+            return True
+        return False
+
+    def _format_messages(self, prompt_template: PromptTemplate,
                         problem: MathProblem, 
                         prompt_method: str,
                         **kwargs) -> List[Dict[str, str]]:

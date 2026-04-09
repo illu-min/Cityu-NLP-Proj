@@ -39,30 +39,32 @@ class CoTPrompt(PromptTemplate):
             description="Step-by-step reasoning with explicit thinking process"
         )
         
-        self.system_prompt = """You are a mathematical reasoning assistant. 
+        self.system_prompt = """You are a mathematical reasoning assistant.
 When solving problems, think step by step and show your reasoning clearly.
 Explain your thought process before giving the final answer.
+Important: always compute a specific final number as your answer — do not leave any formula unsolved.
+Use every number and condition stated in the problem — do not skip any multiplier or rate.
+If the question asks for a total, sum or difference, make sure to compute that final assembly step.
 You MUST ALWAYS end your response with the exact phrase 'The answer is [number].'"""
-        
+
         self.few_shot_examples = [
             {
-                "problem": "Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now?",
+                "problem": "Maria jogs 4 laps around the park every morning, 5 days a week. Each lap is 300 meters. How many total meters does she jog in a week?",
                 "solution": """Let's solve this step by step:
-1. Roger starts with 5 tennis balls.
-2. He buys 2 cans of tennis balls.
-3. Each can has 3 tennis balls, so 2 cans have 2 × 3 = 6 tennis balls.
-4. Total tennis balls = 5 + 6 = 11
+1. Maria jogs 4 laps per session, and she jogs 5 days a week.
+2. Total laps per week = 4 × 5 = 20 laps.
+3. Each lap is 300 meters, so total distance = 20 × 300 = 6000 meters.
 
-The answer is 11."""
+The answer is 6000."""
             },
             {
-                "problem": "A baker has 15 cupcakes. She sells 7 cupcakes and then makes 12 more. How many cupcakes does she have?",
+                "problem": "A store buys a coat for $60 and sells it at a 30% markup. A customer then uses a $5 coupon at checkout. How much does the customer pay?",
                 "solution": """Let's solve this step by step:
-1. The baker starts with 15 cupcakes.
-2. She sells 7 cupcakes: 15 - 7 = 8 cupcakes remaining.
-3. She makes 12 more cupcakes: 8 + 12 = 20 cupcakes.
+1. Markup amount = 30% of $60 = 0.30 × 60 = $18.
+2. Selling price before coupon = $60 + $18 = $78.
+3. Customer pays after coupon = $78 - $5 = $73.
 
-The answer is 20."""
+The answer is 73."""
             }
         ]
     
