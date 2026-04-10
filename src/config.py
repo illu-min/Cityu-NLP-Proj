@@ -101,10 +101,10 @@ PROMPT_METHODS = {
 # Default prompt methods to test
 DEFAULT_PROMPT_METHODS = [
     "cot",
-    "self_refine",
-    "self_consistency",
-    "least_to_most",
-    "auto_cot",
+    # "self_refine",
+    # "self_consistency",
+    # "least_to_most",
+    # "auto_cot",
 ]
 
 # =============================================================================
@@ -143,9 +143,9 @@ EVAL_CONFIG = {
     "max_tokens": 2048,
     "top_p": 0.8,
     # 'repetition_penalty': 1.15,
-    "stop": ["</answer>", "<|im_end|>", "<|endoftext|>", "\n\nQuestion:", "\n\nQ:"],
+    "stop": ["<|im_end|>", "<|endoftext|>", "\n\nQuestion:", "\n\nQ:"],
     # Evaluation parameters
-    "max_problems_per_dataset": 100,  # Limit for quick testing
+    "max_problems_per_dataset": None,  # None = load all available problems by default
     "full_eval_problems": 500,  # For full evaluation
     # Timeout settings (seconds)
     "request_timeout": 120,

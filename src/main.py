@@ -75,7 +75,7 @@ def cmd_evaluate(args):
     models = args.models or DEFAULT_TEST_MODELS
     prompt_methods = args.methods or DEFAULT_PROMPT_METHODS
     datasets = args.datasets or ['gsm8k', 'math_500', 'aime_2024']
-    max_problems = args.max_problems or EVAL_CONFIG['max_problems_per_dataset']
+    max_problems = args.max_problems if args.max_problems is not None else EVAL_CONFIG['max_problems_per_dataset']
     
     print(f"\nConfiguration:")
     print(f"  Models: {', '.join(models)}")

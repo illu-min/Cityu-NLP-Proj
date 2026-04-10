@@ -1,0 +1,43 @@
+{
+  "timestamp": "2026-04-11T02:21:41.072900",
+  "evaluations": {
+    "qwen2.5-math-1.5b_cot_aime_2024": {
+      "total_problems": 30,
+      "correct_answers": 1,
+      "accuracy": 0.03333333333333333,
+      "total_response_length": 110418,
+      "avg_response_length": 3680.6,
+      "total_time": 395.6017801761627,
+      "avg_time_per_problem": 13.18672600587209,
+      "total_tokens_generated": 33674,
+      "avg_tokens_per_problem": 1122.4666666666667,
+      "tokens_per_second": 85.12095164234312,
+      "cei_score": 0.1716971750249088,
+      "cei_grade": "D"
+    },
+    "deepseek-r1-1.5b_cot_aime_2024": {
+      "total_problems": 30,
+      "correct_answers": 3,
+      "accuracy": 0.1,
+      "total_response_length": 4764,
+      "avg_response_length": 158.8,
+      "total_time": 584.8146841526031,
+      "avg_time_per_problem": 19.493822805086772,
+      "total_tokens_generated": 59602,
+      "avg_tokens_per_problem": 1986.7333333333333,
+      "tokens_per_second": 101.91604556982583,
+      "cei_score": 8.075929080339696,
+      "cei_grade": "D"
+    }
+  },
+  "model_rankings": {
+    "deepseek-r1-1.5b": {
+      "avg_cei": 8.075929080339696,
+      "max_cei": 8.075929080339696
+    },
+    "qwen2.5-math-1.5b": {
+      "avg_cei": 0.1716971750249088,
+      "max_cei": 0.1716971750249088
+    }
+  }
+}

@@ -20,9 +20,13 @@ class PromptTemplate:
         self.name = name
         self.description = description
 
-    def format(self, problem: str, **kwargs) -> List[Dict[str, str]]:
-        """Format the problem into messages."""
-        raise NotImplementedError
+    def format(
+        self, problem: str, use_few_shot: bool = True, **kwargs
+    ) -> List[Dict[str, str]]:
+        if not problem or not problem.strip():
+            raise ValueError("Empty problem text passed to CoTPrompt.format().")
+
+        messages = [{"role": "system", "content": self.system_prompt}]
 
 
 class CoTPrompt(PromptTemplate):
@@ -53,20 +57,17 @@ CRITICAL INSTRUCTIONS FOR OUTPUT FORMAT:
             {
                 "problem": "Maria jogs 4 laps around the park every morning, 5 days a week. Each lap is 300 meters. How many total meters does she jog in a week?",
                 "solution": """<reasoning>
-Let's solve this step by step:
-1. Maria jogs 4 laps per session, and she jogs 5 days a week.
-2. Total laps per week = 4 × 5 = 20 laps.
-3. Each lap is 300 meters, so total distance = 20 × 300 = 6000 meters.
+Step 1: Maria jogs 4 laps per day for 5 days, so total laps = 4 × 5 = 20.
+Step 2: Each lap is 300 meters, so total distance = 20 × 300 = 6000.
 </reasoning>
 <answer>6000</answer>""",
             },
             {
                 "problem": "A store buys a coat for $60 and sells it at a 30% markup. A customer then uses a $5 coupon at checkout. How much does the customer pay?",
                 "solution": """<reasoning>
-Let's solve this step by step:
-1. Markup amount = 30% of $60 = 0.30 × 60 = $18.
-2. Selling price before coupon = $60 + $18 = $78.
-3. Customer pays after coupon = $78 - $5 = $73.
+Step 1: Markup = 0.30 × 60 = 18.
+Step 2: Price before coupon = 60 + 18 = 78.
+Step 3: Final price = 78 - 5 = 73.
 </reasoning>
 <answer>73</answer>""",
             },
