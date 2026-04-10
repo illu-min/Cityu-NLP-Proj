@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
 
-from src.config import OLLAMA_BASE_URL, OLLAMA_API_KEY, DEFAULT_HEADERS, EVAL_CONFIG
+from config import OLLAMA_BASE_URL, OLLAMA_API_KEY, DEFAULT_HEADERS, EVAL_CONFIG
 
 
 # Setup logging

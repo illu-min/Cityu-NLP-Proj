@@ -24,13 +24,13 @@ import glob
 from pathlib import Path
 from datetime import datetime
 
-from src.config import (
+from config import (
     MODELS, DEFAULT_TEST_MODELS, DEFAULT_PROMPT_METHODS, 
     DATASETS, EVAL_CONFIG, RESULTS_DIR, CEI_CONFIG
 )
-from src.models import create_model_manager
-from src.evaluator import MathEvaluator, QuickTester
-from src.utils import generate_report, plot_model_comparison, create_comparison_table
+from models import create_model_manager
+from evaluator import MathEvaluator, QuickTester
+from utils import generate_report, plot_model_comparison, create_comparison_table
 
 
 def cmd_quick_test(args):

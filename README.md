@@ -120,8 +120,7 @@ python main.py evaluate
 ```bash
 python main.py evaluate \
     --models qwen2.5-math-1.5b deepseek-r1-1.5b \
-    --datasets gsm8k \
-    --max-problems 50
+    --datasets gsm8k
 ```
 
 ### 4. 生成报告

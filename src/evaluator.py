@@ -13,11 +13,11 @@ from datetime import datetime
 
 from tqdm import tqdm
 
-from src.config import MODELS, DEFAULT_TEST_MODELS, DEFAULT_PROMPT_METHODS, EVAL_CONFIG, RESULTS_DIR
-from src.models import ModelManager, create_model_manager, ModelResponse
-from src.prompts import PromptFactory, PromptTemplate, SelfRefinePrompt, SelfConsistencyPrompt, LeastToMostPrompt
-from src.dataset import DatasetFactory, MathProblem
-from src.metrics import EvaluationMetrics, calculate_metrics, AnswerExtractor, CEICalculator
+from config import MODELS, DEFAULT_TEST_MODELS, DEFAULT_PROMPT_METHODS, EVAL_CONFIG, RESULTS_DIR
+from models import ModelManager, create_model_manager, ModelResponse
+from prompts import PromptFactory, PromptTemplate, SelfRefinePrompt, SelfConsistencyPrompt, LeastToMostPrompt
+from dataset import DatasetFactory, MathProblem
+from metrics import EvaluationMetrics, calculate_metrics, AnswerExtractor, CEICalculator
 
 
 logging.basicConfig(level=logging.INFO)
