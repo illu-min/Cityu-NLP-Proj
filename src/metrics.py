@@ -74,41 +74,38 @@ class AnswerExtractor:
         if not text or not isinstance(text, str):
             return ""
 
-        processed_text = re.sub(r'(?<=\d),(?=\d)', '', text)
-        processed_text = processed_text.replace('$', '').replace('¥', '').replace('USD', '')
+        s = text.strip()
 
-        # Priority 1: \boxed{} (highest confidence)
-        boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
-        if boxed_matches:
-            return AnswerExtractor.clean_result(boxed_matches[0])
+        # Priority 0: <answer>...</answer>
+        tag_match = re.search(r"<answer>\s*(.*?)\s*</answer>", s, flags=re.IGNORECASE | re.DOTALL)
+        if tag_match:
+            return AnswerExtractor.clean_result(tag_match.group(1))
 
-        # Priority 2: GSM8K standard marker ####
-        hash_match = re.search(r'####\s*([-+]?\d[\d,]*\.?\d*)', processed_text)
+        # Priority 1: \boxed{...}
+        boxed_match = re.search(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', s, flags=re.DOTALL)
+        if boxed_match:
+            return AnswerExtractor.clean_result(boxed_match.group(1))
+
+        # Priority 2: #### ...
+        hash_match = re.search(r'####\s*(.+)', s)
         if hash_match:
             return AnswerExtractor.clean_result(hash_match.group(1))
 
-        # Priority 3: "The answer is X" — take the LAST occurrence (most refined)
-        the_answer_matches = re.findall(r'[Tt]he answer is[:\s]*([-+]?\d[\d,]*\.?\d*)', processed_text)
-        if the_answer_matches:
-            return AnswerExtractor.clean_result(the_answer_matches[-1])
-
-        # Priority 4: other explicit markers
-        markers = [
-            r'[Ff]inal [Aa]nswer[:\s]*([-+]?\d[\d,]*\.?\d*)',
-            r'[Aa]nswer[:\s]*([-+]?\d[\d,]*\.?\d*)',
-            r'ans(?:wer)?[:\s]*([-+]?\d[\d,]*\.?\d*)',
-            r'[答结]案是[:\s]*([-+]?\d[\d,]*\.?\d*)',
-            r'总计[：:\s]*([-+]?\d[\d,]*\.?\d*)',
+        # Priority 3: explicit markers
+        marker_patterns = [
+            r'[Tt]he answer is[:\s]*(.+)',
+            r'[Ff]inal [Aa]nswer[:\s]*(.+)',
+            r'^[Aa]nswer[:\s]*(.+)',
         ]
-        for pattern in markers:
-            marker_match = re.findall(pattern, processed_text)
-            if marker_match:
-                return AnswerExtractor.clean_result(marker_match[-1])
+        for pattern in marker_patterns:
+            m = re.search(pattern, s, flags=re.MULTILINE)
+            if m:
+                return AnswerExtractor.clean_result(m.group(1))
 
-        # Priority 5: fallback — last number anywhere in text
-        all_numbers = re.findall(r'[-+]?\d[\d,]*\.?\d*', processed_text)
-        if all_numbers:
-            return AnswerExtractor.clean_result(all_numbers[-1])
+        # Fallback: last non-empty line
+        lines = [line.strip() for line in s.splitlines() if line.strip()]
+        if lines:
+            return AnswerExtractor.clean_result(lines[-1])
 
         return ""
 
@@ -117,51 +114,126 @@ class AnswerExtractor:
         if not result:
             return ""
 
-        result = result.strip()
-        # Remove thousands separators already handled above, but clean units
-        result = re.sub(r'[\s%％kmg元个只次]', '', result)
-        # Remove trailing punctuation
-        result = result.rstrip('.,;:')
+        s = result.strip()
 
-        if '=' in result:
-            result = result.split('=')[-1].strip()
+        # remove tags / latex wrappers
+        s = s.replace("$", "")
+        s = s.replace("\\left", "")
+        s = s.replace("\\right", "")
+        s = s.strip()
 
-        final_num_match = re.search(r'[-+]?\d[\d,]*\.?\d*', result)
-        if final_num_match:
-            num_str = final_num_match.group(0).replace(',', '')
-            # Normalize: drop trailing .0 for whole numbers
-            try:
-                f = float(num_str)
-                if f == int(f):
-                    return str(int(f))
-            except (ValueError, OverflowError):
-                pass
-            return num_str
-        return result.strip()
+        # remove outer punctuation
+        s = s.rstrip(".,;:")
+
+        # normalize whitespace
+        s = re.sub(r"\s+", "", s)
+
+        return s
+
+    @staticmethod
+    def _normalize_for_compare(s: str) -> str:
+        if not s:
+            return ""
+
+        s = s.strip()
+        s = s.replace("$", "")
+        s = s.replace("\\left", "")
+        s = s.replace("\\right", "")
+        s = s.replace("\\cdot", "*")
+        s = s.replace("\\times", "*")
+        s = s.replace("\\pi", "pi")
+        s = s.replace("^", "**")
+
+        # normalize i -> I for sympy complex parsing
+        s = re.sub(r'(?<![A-Za-z])i(?![A-Za-z])', 'I', s)
+
+        # convert \frac{a}{b} repeatedly
+        prev = None
+        while prev != s:
+            prev = s
+            s = re.sub(r'\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}', r'(\1)/(\2)', s)
+            s = re.sub(r'\\sqrt\s*\{([^{}]+)\}', r'sqrt(\1)', s)
+
+        s = s.replace("{", "(").replace("}", ")")
+        s = s.replace(" ", "")
+        s = s.rstrip(".,;:")
+
+        return s
+
+    @staticmethod
+    def _try_float(s: str):
+        try:
+            return float(s)
+        except Exception:
+            return None
+
+    @staticmethod
+    def _split_top_level_commas(s: str):
+        parts = []
+        cur = []
+        depth = 0
+        for ch in s:
+            if ch in "([": depth += 1
+            elif ch in ")]": depth -= 1
+            if ch == "," and depth == 0:
+                parts.append("".join(cur))
+                cur = []
+            else:
+                cur.append(ch)
+        if cur:
+            parts.append("".join(cur))
+        return [p.strip() for p in parts if p.strip()]
 
     @staticmethod
     def compare_answers(model_output: str, gold_answer: str) -> bool:
-        extracted = AnswerExtractor.extract_answer(model_output)
-        target = AnswerExtractor.extract_answer(gold_answer)
+        pred_raw = AnswerExtractor.extract_answer(model_output)
+        gold_raw = AnswerExtractor.extract_answer(gold_answer)
 
-        if not extracted or not target:
+        if not pred_raw or not gold_raw:
             return False
 
+        pred = AnswerExtractor._normalize_for_compare(pred_raw)
+        gold = AnswerExtractor._normalize_for_compare(gold_raw)
+
+        # exact normalized match
+        if pred == gold:
+            return True
+
+        # tuple / multi-answer compare
+        pred_parts = AnswerExtractor._split_top_level_commas(pred)
+        gold_parts = AnswerExtractor._split_top_level_commas(gold)
+        if len(pred_parts) > 1 and len(pred_parts) == len(gold_parts):
+            ok = True
+            for p, g in zip(pred_parts, gold_parts):
+                if not AnswerExtractor.compare_answers(p, g):
+                    ok = False
+                    break
+            if ok:
+                return True
+
+        # numeric compare
+        pred_f = AnswerExtractor._try_float(pred)
+        gold_f = AnswerExtractor._try_float(gold)
+        if pred_f is not None and gold_f is not None:
+            if abs(gold_f) < 1e-9:
+                return abs(pred_f) < 1e-6
+            if abs(pred_f - gold_f) / max(abs(gold_f), 1e-9) < 1e-5:
+                return True
+            if gold_f == int(gold_f) and round(pred_f) == int(gold_f):
+                return True
+
+        # symbolic compare with sympy
         try:
-            pred = float(extracted)
-            gold = float(target)
-            # Exact / floating-point match
-            if abs(gold) < 1e-9:
-                return abs(pred) < 1e-6
-            if abs(pred - gold) / max(abs(gold), 1e-9) < 1e-5 or abs(pred - gold) < 1e-6:
+            import sympy as sp
+            pred_expr = sp.sympify(pred)
+            gold_expr = sp.sympify(gold)
+            if sp.simplify(pred_expr - gold_expr) == 0:
                 return True
-            # Rounding tolerance: accept if gold is a whole number and pred rounds to it
-            # (e.g. model computes 36.36 but expected answer is 36)
-            if gold == int(gold) and round(pred) == int(gold):
-                return True
-            return False
-        except (ValueError, TypeError):
-            return extracted.strip().lower() == target.strip().lower()
+        except Exception:
+            pass
+
+        return pred.lower() == gold.lower()
+
 
 class CEICalculator:
     """

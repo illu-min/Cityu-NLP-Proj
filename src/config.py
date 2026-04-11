@@ -139,16 +139,16 @@ DATASETS = {
 # =============================================================================
 EVAL_CONFIG = {
     # Model generation parameters
-    "temperature": 0.1,
+    "temperature": 0.0,
     "max_tokens": 2048,
-    "top_p": 0.8,
+    "top_p": 0.9,
     # 'repetition_penalty': 1.15,
     "stop": ["<|im_end|>", "<|endoftext|>", "\n\nQuestion:", "\n\nQ:"],
     # Evaluation parameters
     "max_problems_per_dataset": None,  # None = load all available problems by default
     "full_eval_problems": 500,  # For full evaluation
     # Timeout settings (seconds)
-    "request_timeout": 120,
+    "request_timeout": 300,
     "max_retries": 3,
     "retry_delay": 2,
     # Output settings

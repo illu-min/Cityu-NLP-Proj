@@ -43,15 +43,23 @@ class CoTPrompt(PromptTemplate):
             description="Step-by-step reasoning with explicit thinking process",
         )
 
-        self.system_prompt = """You are an expert mathematical reasoning assistant.
-When solving problems, think step by step and show your reasoning clearly.
-Important: always compute a specific final number as your answer — do not leave any formula unsolved.
-Use every number and condition stated in the problem — do not skip any multiplier or rate.
-If the question asks for a total, sum or difference, make sure to compute that final assembly step.
+        self.system_prompt = """You are a careful mathematical problem solver.
 
-CRITICAL INSTRUCTIONS FOR OUTPUT FORMAT:
-1. You must put all your step-by-step reasoning inside <reasoning> tags.
-2. After you finish reasoning, you must put ONLY your final, specific numerical answer inside <answer> tags. Do not put formulas, units, or extra text in the <answer> tag."""
+        Rules:
+        1. Solve the problem accurately and briefly.
+        2. Use at most 4 short reasoning steps.
+        3. Put all reasoning inside <reasoning>...</reasoning>.
+        4. Put only the final exact answer inside <answer>...</answer>.
+        5. Preserve the exact form required by the problem:
+           - fractions like 14/3
+           - radicals like 3sqrt(13) or 3\\sqrt{13}
+           - pi expressions like -pi/6 or -\\frac{\\pi}{6}
+           - coordinates like (3, pi/2)
+           - complex numbers like 6+9i
+           - polynomial or expression answers if required
+           - multiple answers separated exactly as the problem requests
+        6. Do not include units or explanation inside <answer>.
+        7. Do not repeat the problem."""
 
         self.few_shot_examples = [
             {
