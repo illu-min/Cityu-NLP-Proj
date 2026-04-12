@@ -301,9 +301,23 @@ class LeastToMostPrompt(PromptTemplate):
             description="Break complex problems into simpler sub-problems",
         )
 
-        self.system_prompt = """You are a mathematical reasoning assistant.
-Your approach is to break down complex problems into simpler sub-problems,
-solve each sub-problem, and then combine the results."""
+        self.system_prompt = """You are a careful mathematical problem solver.
+
+        Rules:
+        1. Solve the problem accurately and briefly.
+        2. Use at most 4 short reasoning steps.
+        3. Put all reasoning inside <reasoning>...</reasoning>.
+        4. Put only the final exact answer inside <answer>...</answer>.
+        5. Preserve the exact form required by the problem:
+           - fractions like 14/3
+           - radicals like 3sqrt(13) or 3\\sqrt{13}
+           - pi expressions like -pi/6 or -\\frac{\\pi}{6}
+           - coordinates like (3, pi/2)
+           - complex numbers like 6+9i
+           - polynomial or expression answers if required
+           - multiple answers separated exactly as the problem requests
+        6. Do not include units or explanation inside <answer>.
+        7. Do not repeat the problem."""
 
         self.decomposition_prompt = """Break down the following problem into simpler sub-problems:
 

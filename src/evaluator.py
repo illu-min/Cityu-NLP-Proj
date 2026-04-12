@@ -114,9 +114,31 @@ class MathEvaluator:
 
         # Generate response (retry once if output looks like a loop)
         response = model.generate_with_retry(messages)
+
+        need_retry = False
         if self._is_looping_response(response.content):
-            logger.warning(f"Loop detected for {problem.id}, retrying...")
-            response = model.generate_with_retry(messages)
+            need_retry = True
+        if not response.content or not response.content.strip():
+            need_retry = True
+        if "<answer>" not in response.content.lower():
+            need_retry = True
+        if response.tokens_generated and response.tokens_generated >= int(EVAL_CONFIG["max_tokens"] * 0.98):
+            need_retry = True
+
+        if need_retry:
+            logger.warning(f"Bad/incomplete response for {problem.id}, retrying with concise instruction...")
+            retry_messages = messages + [
+                {
+                    "role": "user",
+                    "content": "Your previous response was incomplete. Re-solve briefly. Output exactly <reasoning>...</reasoning><answer>...</answer>."
+                }
+            ]
+            retry_response = model.generate_with_retry(
+                retry_messages,
+                max_tokens=min(EVAL_CONFIG["max_tokens"], 768)
+            )
+            if retry_response.content and retry_response.content.strip():
+                response = retry_response
 
         # Extract and compare answer
         predicted_answer = self.answer_extractor.extract_number(response.content)
@@ -187,7 +209,10 @@ class MathEvaluator:
 
         else:
             # Standard CoT
-            return prompt_template.format(problem.problem)
+            return prompt_template.format(
+                problem.problem,
+                use_few_shot=kwargs.get("use_few_shot", True)
+            )
 
     def _run_self_refine(
         self, prompt_template: SelfRefinePrompt, problem: MathProblem
@@ -298,8 +323,14 @@ class MathEvaluator:
             problems, desc=f"{model_key}/{prompt_method}/{dataset_name}"
         ):
             try:
+                use_few_shot = dataset_name == "gsm8k"
+
                 result = self.evaluate_problem(
-                    model_key, prompt_method, problem, prompt_template
+                    model_key,
+                    prompt_method,
+                    problem,
+                    prompt_template,
+                    use_few_shot=use_few_shot,
                 )
                 problem_results.append(result)
 

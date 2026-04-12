@@ -139,9 +139,9 @@ DATASETS = {
 # =============================================================================
 EVAL_CONFIG = {
     # Model generation parameters
-    "temperature": 0.1,
+    "temperature": 0.15,
     "max_tokens": 2048,
-    "top_p": 0.8,
+    "top_p": 0.9,
     # 'repetition_penalty': 1.15,
     "stop": ["<|im_end|>", "<|endoftext|>", "\n\nQuestion:", "\n\nQ:"],
     # Evaluation parameters
