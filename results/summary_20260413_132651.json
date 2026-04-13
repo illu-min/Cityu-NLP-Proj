@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-04-13T13:26:51.506450",
+  "evaluations": {
+    "qwen2-math-1.5b_cot_math_500": {
+      "total_problems": 500,
+      "correct_answers": 263,
+      "accuracy": 0.526,
+      "total_response_length": 678756,
+      "avg_response_length": 1357.512,
+      "total_time": 2513.934590578079,
+      "avg_time_per_problem": 5.027869181156158,
+      "total_tokens_generated": 254358,
+      "avg_tokens_per_problem": 508.716,
+      "tokens_per_second": 101.1792434669155,
+      "cei_score": 19.266290579604977,
+      "cei_grade": "D"
+    }
+  },
+  "model_rankings": {
+    "qwen2-math-1.5b": {
+      "avg_cei": 19.266290579604977,
+      "max_cei": 19.266290579604977
+    }
+  }
+}

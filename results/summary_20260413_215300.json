@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-04-13T21:53:00.022600",
+  "evaluations": {
+    "deepseek-r1-1.5b_least_to_most_aime_2024": {
+      "total_problems": 30,
+      "correct_answers": 2,
+      "accuracy": 0.06666666666666667,
+      "total_response_length": 174535,
+      "avg_response_length": 5817.833333333333,
+      "total_time": 672.2475819587708,
+      "avg_time_per_problem": 22.408252731959024,
+      "total_tokens_generated": 54676,
+      "avg_tokens_per_problem": 1822.5333333333333,
+      "tokens_per_second": 81.3331300362391,
+      "cei_score": 0.12784374375297966,
+      "cei_grade": "D"
+    }
+  },
+  "model_rankings": {
+    "deepseek-r1-1.5b": {
+      "avg_cei": 0.12784374375297966,
+      "max_cei": 0.12784374375297966
+    }
+  }
+}
