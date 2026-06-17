@@ -77,9 +77,13 @@ class AnswerExtractor:
         processed_text = re.sub(r'(?<=\d),(?=\d)', '', text)
         processed_text = processed_text.replace('$', '').replace('¥', '').replace('USD', '')
 
+        # boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
+        # if boxed_matches:
+        #     return AnswerExtractor.clean_result(boxed_matches[-1])
+
         boxed_matches = re.findall(r'\\boxed\{((?:[^{}]|{[^{}]*})*)\}', processed_text)
         if boxed_matches:
-            return AnswerExtractor.clean_result(boxed_matches[-1])
+            return AnswerExtractor.clean_result(boxed_matches[0])
 
         markers = [
             r'[Tt]he answer is[:\s]*([-+]?\d*\.?\d+)',
@@ -91,7 +95,7 @@ class AnswerExtractor:
         for pattern in markers:
             marker_match = re.findall(pattern, processed_text)
             if marker_match:
-                return AnswerExtractor.clean_result(marker_match[-1])
+                return AnswerExtractor.clean_result(marker_match[0])
 
         all_numbers = re.findall(r'[-+]?\d*\.?\d+', processed_text)
         if all_numbers:

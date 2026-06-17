@@ -41,7 +41,8 @@ class CoTPrompt(PromptTemplate):
         
         self.system_prompt = """You are a mathematical reasoning assistant. 
 When solving problems, think step by step and show your reasoning clearly.
-Explain your thought process before giving the final answer."""
+Explain your thought process before giving the final answer.
+You MUST ALWAYS end your response with the exact phrase 'The answer is [number].'"""
         
         self.few_shot_examples = [
             {

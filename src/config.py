@@ -133,9 +133,18 @@ DATASETS = {
 # =============================================================================
 EVAL_CONFIG = {
     # Model generation parameters
-    'temperature': 0.7,
-    'max_tokens': 2048,
-    'top_p': 0.95,
+    'temperature': 0.1,
+    'max_tokens': 512,
+    'top_p': 0.8,
+    # 'repetition_penalty': 1.15,
+    'stop': [
+            "\n\n",
+            "<|im_end|>",
+            "<|endoftext|>",
+            "A farmer",
+            "A baker",
+            "Let's solve this problem"
+        ],
     
     # Evaluation parameters
     'max_problems_per_dataset': 100,  # Limit for quick testing

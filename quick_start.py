@@ -79,7 +79,7 @@ def step2_demo_evaluation():
             model_key='qwen2.5-math-1.5b',
             prompt_method='cot',
             dataset_name='gsm8k',
-            max_problems=5
+            max_problems=100
         )
         
         print("\n" + "─"*70)
